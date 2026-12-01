@@ -2,44 +2,105 @@
 <html lang="es">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+  <meta name="theme-color" content="#3f4652" />
+  <meta name="robots" content="noindex" />
   <title>Ali 🌸</title>
-  <script src="https://cdn.tailwindcss.com"></script>
   <style>
-    body { background:#efeae2; }
-    .burbuja { max-width: 80%; overflow-wrap: anywhere; white-space: pre-wrap; }
-    .dot { width:6px; height:6px; border-radius:9999px; background:#8696a0; display:inline-block; animation: b 1.2s infinite; }
-    .dot:nth-child(2){ animation-delay:.2s } .dot:nth-child(3){ animation-delay:.4s }
-    @keyframes b { 0%,60%,100%{ transform:translateY(0); opacity:.5 } 30%{ transform:translateY(-4px); opacity:1 } }
+    /* Paletas análogas: cada equipo usa 3 tonos vecinos. El equipo lo dice Make al entrar. */
+    :root {                --cab:#3f4652; --cab2:#4d5665; --acento:#4d5665; --mio:#dfe4ec; --fondo:#eef0f3; --punto:#d9dde4; --barra:#e4e7ec; }
+    [data-equipo="A"] {    --cab:#0b5d57; --cab2:#1b6b45; --acento:#0d766e; --mio:#c9f0de; --fondo:#e6f3f2; --punto:#cbe4e3; --barra:#d8ebea; } /* verde · turquesa · agua */
+    [data-equipo="B"] {    --cab:#274690; --cab2:#4a3d99; --acento:#4253b8; --mio:#d9dcff; --fondo:#e9f0fb; --punto:#d0def3; --barra:#dce6f6; } /* azul · índigo · violeta */
+    [data-equipo="C"] {    --cab:#97341c; --cab2:#96490b; --acento:#b3461a; --mio:#ffe0b8; --fondo:#fdf2e9; --punto:#f5dfcd; --barra:#f8e6d7; } /* coral · naranja · ámbar */
+    [data-equipo="D"] {    --cab:#8a2360; --cab2:#70327f; --acento:#a32b6d; --mio:#f3d6f5; --fondo:#fcecf2; --punto:#f3d5e1; --barra:#f7dee8; } /* rosa · magenta · ciruela */
+
+    * { box-sizing:border-box; margin:0; -webkit-tap-highlight-color:transparent; }
+    html, body { height:100%; overflow:hidden; overscroll-behavior:none; background:var(--fondo); }
+    body { font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:#14181f; -webkit-text-size-adjust:100%; }
+    button, input { font:inherit; color:inherit; border:0; }
+
+    /* La altura sigue al teclado del celular (ver ajustarAltura) */
+    #app { position:fixed; inset:0 0 auto; height:var(--alto,100dvh); display:flex; flex-direction:column; }
+
+    header { flex:none; display:flex; align-items:center; gap:.75rem; color:#fff;
+      padding:calc(.6rem + env(safe-area-inset-top)) calc(1rem + env(safe-area-inset-right)) .6rem calc(1rem + env(safe-area-inset-left));
+      background:linear-gradient(100deg,var(--cab),var(--cab2)); }
+    .avatar { flex:none; width:2.6rem; height:2.6rem; border-radius:50%; display:grid; place-items:center; background:var(--mio); color:var(--cab); font-weight:700; font-size:1.1rem; }
+    .nombre { font-weight:600; line-height:1.25; }
+    #estadoAli { font-size:.8rem; line-height:1.2; opacity:.9; }
+    #circulo { flex:none; padding:.35rem 1rem; font-size:.8rem; text-align:center; background:var(--barra); color:var(--cab); overflow-wrap:anywhere; }
+    #circulo:empty { display:none; }
+
+    #chat { flex:1; min-height:0; width:100%; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch;
+      padding:.75rem max(1rem, calc(50% - 22rem)) 1rem;
+      background:radial-gradient(var(--punto) 1.5px, transparent 1.6px) 0 0/22px 22px var(--fondo); }
+    #chat::before { content:"Hoy"; display:table; margin:0 auto .25rem; padding:.2rem .75rem; border-radius:.6rem; background:#fff; color:#56606d; font-size:.75rem; }
+
+    /* Globos: el pico solo sale en el primero de cada grupo */
+    .fila { display:flex; margin-top:.6rem; }
+    .fila.ella + .fila.ella, .fila.yo + .fila.yo { margin-top:.2rem; }
+    .fila.yo { justify-content:flex-end; }
+    .fila.sistema { justify-content:center; }
+    .globo { position:relative; max-width:82%; padding:.45rem .75rem .3rem; border-radius:1.1rem; background:#fff;
+      font-size:1rem; line-height:1.35; overflow-wrap:anywhere; white-space:pre-wrap; filter:drop-shadow(0 1px .5px rgba(20,24,31,.16)); }
+    .yo .globo { background:var(--mio); }
+    .globo::before { content:""; position:absolute; top:0; width:14px; height:15px; background:inherit; }
+    .ella .globo { border-top-left-radius:0; }
+    .yo   .globo { border-top-right-radius:0; }
+    .ella .globo::before { left:-9px;  clip-path:path("M14 0H3Q-1 0 2 3Q8 8 9 15H14Z"); }
+    .yo   .globo::before { right:-9px; clip-path:path("M0 0H11Q15 0 12 3Q6 8 5 15H0Z"); }
+    .ella + .ella .globo, .yo + .yo .globo { border-radius:1.1rem; }
+    .ella + .ella .globo::before, .yo + .yo .globo::before { display:none; }
+    .hora { margin-top:.1rem; font-size:.69rem; text-align:right; color:#56606d; }
+    .hora b { font-weight:400; color:var(--acento); letter-spacing:-.15em; margin-left:.3em; }
+    .aviso { max-width:88%; padding:.35rem .8rem; border-radius:.7rem; background:var(--barra); color:var(--cab); font-size:.82rem; line-height:1.35; text-align:center; }
+    .fila:last-child .globo, .fila:last-child .aviso { animation:entra .18s ease-out; }
+    @keyframes entra { from { opacity:0; transform:translateY(6px) } }
+
+    .puntos { display:flex; gap:.3rem; padding:.75rem .85rem; }
+    .puntos i { width:7px; height:7px; border-radius:50%; background:var(--acento); animation:sube 1.2s infinite; }
+    .puntos i:nth-child(2) { animation-delay:.2s } .puntos i:nth-child(3) { animation-delay:.4s }
+    @keyframes sube { 0%,60%,100% { transform:none; opacity:.45 } 30% { transform:translateY(-4px); opacity:1 } }
+    @media (prefers-reduced-motion:reduce) { * { animation:none !important } }
+
+    form { flex:none; display:flex; gap:.5rem; align-items:center; background:var(--barra);
+      padding:.5rem max(.6rem, calc(50% - 22rem)) calc(.5rem + env(safe-area-inset-bottom)); }
+    /* 16 px o más: si no, iPhone hace zoom al tocar el campo */
+    #input { flex:1; min-width:0; height:2.9rem; padding:0 1.1rem; border-radius:1.5rem; background:#fff; font-size:1rem; outline:none; }
+    #input:focus { box-shadow:0 0 0 2px var(--acento); }
+    #input::placeholder { color:#667081; opacity:1; }
+    #enviar { flex:none; width:2.9rem; height:2.9rem; border-radius:50%; display:grid; place-items:center; background:var(--acento); color:#fff; transition:transform .1s,opacity .15s; }
+    #enviar:disabled { opacity:.4; } #enviar:active:not(:disabled) { transform:scale(.93); }
+
+    #capa { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; padding:2rem; text-align:center; color:#fff;
+      background:linear-gradient(150deg,var(--cab),var(--cab2)); font-size:1.25rem; line-height:1.5; }
+    #capa p { max-width:24rem; }
+    .hidden { display:none !important; }
   </style>
 </head>
-<body class="h-dvh flex flex-col font-sans overflow-hidden">
-
-  <!-- Encabezado estilo WhatsApp -->
-  <header class="bg-[#075e54] text-white px-4 py-3 flex items-center gap-3 shadow">
-    <div class="w-10 h-10 shrink-0 rounded-full bg-pink-200 text-[#075e54] font-bold flex items-center justify-center">A</div>
-    <div class="leading-tight">
-      <div class="font-semibold">Ali 🌸</div>
-      <div id="estadoAli" class="text-xs opacity-80">en línea</div>
+<body>
+<div id="app">
+  <header>
+    <div class="avatar" aria-hidden="true">A</div>
+    <div>
+      <div class="nombre">Ali 🌸</div>
+      <div id="estadoAli">en línea</div>
     </div>
-    <div id="circulo" class="ml-auto min-w-0 truncate text-xs bg-white/15 rounded-full px-3 py-1 empty:hidden"></div>
   </header>
+  <div id="circulo"></div>
 
-  <!-- Mensajes -->
-  <main id="chat" class="flex-1 min-h-0 w-full max-w-2xl mx-auto overflow-y-auto overscroll-contain px-3 py-4 space-y-2"></main>
+  <main id="chat" aria-live="polite"></main>
 
-  <!-- Entrada -->
-  <form id="form" class="p-2 pb-[max(.5rem,env(safe-area-inset-bottom))] flex gap-2 bg-[#f0f2f5] items-center">
-    <input id="input" maxlength="400" autocomplete="off" enterkeyhint="send"
-           aria-label="Mensaje"
-           class="flex-1 min-w-0 rounded-full px-4 py-2.5 outline-none bg-white text-base focus:ring-2 focus:ring-[#00a884]/40" placeholder="Escribe un mensaje" />
-    <button id="enviar" aria-label="Enviar" class="w-11 h-11 shrink-0 rounded-full bg-[#00a884] text-white text-lg transition disabled:opacity-40 active:scale-95">➤</button>
+  <form id="form">
+    <input id="input" maxlength="400" autocomplete="off" enterkeyhint="send" aria-label="Mensaje" placeholder="Escribe un mensaje" />
+    <button id="enviar" aria-label="Enviar">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 20.5v-7l9-1.5-9-1.5v-7L22 12z"/></svg>
+    </button>
   </form>
 
   <!-- Capa de estado (lobby / errores / fin) -->
-  <div id="capa" class="fixed inset-0 bg-black/75 text-white flex items-center justify-center text-center p-8">
-    <p id="capaTexto" class="text-xl leading-relaxed max-w-sm">Conectando…</p>
-  </div>
+  <div id="capa"><p id="capaTexto">Conectando…</p></div>
+</div>
 
 <script type="module">
 // Se descarga en paralelo al join; si el CDN falla, el chat funciona igual (ver escucharPublico)
@@ -87,25 +148,49 @@ const DEVICE = (() => {
 let equipo = null, enviando = false, esperando = false, cooldownHasta = 0, terminado = false, fatal = false;
 let estadoJuego = "lobby", ultimoEventoTs = null;
 
+// ---------- Colores del equipo ----------
+// El color llega con el join; se recuerda por token para que al recargar salga de inmediato
+function pintarEquipo(letra) {
+  if (!letra) return;
+  document.documentElement.dataset.equipo = letra;
+  const color = getComputedStyle(document.documentElement).getPropertyValue("--cab").trim();
+  document.querySelector('meta[name="theme-color"]').content = color;
+  try { localStorage.setItem("ali_equipo_" + TOKEN, letra); } catch {}
+}
+try { pintarEquipo(localStorage.getItem("ali_equipo_" + TOKEN)); } catch {}
+
+// ---------- Ajuste al teclado del celular (iPhone no encoge la página solo) ----------
+const vv = window.visualViewport;
+function ajustarAltura() {
+  if (vv.scale > 1.01) return;                  // zoom con los dedos: no tocar el diseño
+  const app = $("app");
+  app.style.setProperty("--alto", vv.height + "px");
+  app.style.transform = vv.offsetTop > 0 ? `translateY(${vv.offsetTop}px)` : "";
+  chat.scrollTop = chat.scrollHeight;
+}
+if (vv) { vv.addEventListener("resize", ajustarAltura); vv.addEventListener("scroll", ajustarAltura); ajustarAltura(); }
+btn.addEventListener("pointerdown", (e) => e.preventDefault()); // enviar no cierra el teclado
+
 // ---------- UI ----------
 function hora() { return new Date().toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" }); }
 
 function burbuja(texto, deAlicia, sistema = false) {
   const fila = document.createElement("div");
   if (sistema) {
-    fila.className = "flex justify-center";
+    fila.className = "fila sistema";
     const s = document.createElement("div");
-    s.className = "text-[12px] bg-[#ffeecd] text-[#54656f] rounded-lg px-3 py-1 text-center";
+    s.className = "aviso";
     s.textContent = texto;
     fila.appendChild(s);
   } else {
-    fila.className = "flex " + (deAlicia ? "justify-start" : "justify-end");
+    fila.className = "fila " + (deAlicia ? "ella" : "yo");
     const b = document.createElement("div");
-    b.className = "burbuja rounded-lg px-3 pt-1.5 pb-1 shadow-sm text-[15px] " + (deAlicia ? "bg-white" : "bg-[#d9fdd3]");
+    b.className = "globo";
     b.textContent = texto;                      // textContent: sin riesgo de inyectar HTML
     const h = document.createElement("div");
-    h.className = "text-[10px] text-right text-[#667781] mt-0.5";
-    h.textContent = hora() + (deAlicia ? "" : " ✓✓");
+    h.className = "hora";
+    h.textContent = hora();
+    if (!deAlicia) { const v = document.createElement("b"); v.textContent = "✓✓"; h.appendChild(v); }
     b.appendChild(h);
     fila.appendChild(b);
   }
@@ -119,8 +204,8 @@ function escribiendo(on) {
   $("estadoAli").textContent = on ? "escribiendo…" : "en línea";
   if (on && !nodoEscribiendo) {
     nodoEscribiendo = document.createElement("div");
-    nodoEscribiendo.className = "flex justify-start";
-    nodoEscribiendo.innerHTML = '<div class="bg-white rounded-lg px-3 py-2 shadow-sm flex gap-1"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>';
+    nodoEscribiendo.className = "fila ella";
+    nodoEscribiendo.innerHTML = '<div class="globo puntos"><i></i><i></i><i></i></div>';
     chat.appendChild(nodoEscribiendo);
     chat.scrollTop = chat.scrollHeight;
   } else if (!on && nodoEscribiendo) { nodoEscribiendo.remove(); nodoEscribiendo = null; }
@@ -172,6 +257,7 @@ async function unirse() {
   const r = await post({ accion: "join" });
   if (!r.ok) { capa(ERRORES[r.code] || "No se pudo conectar. Recarga la página."); return; }
   equipo = r.equipo;
+  pintarEquipo(equipo);
   $("circulo").textContent = r.circulo || "";
   // Restaura la conversación si recargaron la página
   for (const linea of (r.historial || [])) {
