@@ -3,16 +3,18 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
-  <meta name="theme-color" content="#3f4652" />
+  <meta name="theme-color" content="#AC2858" />
   <meta name="robots" content="noindex" />
   <title>Ali 🌸</title>
   <style>
-    /* Paletas análogas: cada equipo usa 3 tonos vecinos. El equipo lo dice Make al entrar. */
-    :root {                --cab:#3f4652; --cab2:#4d5665; --acento:#4d5665; --mio:#dfe4ec; --fondo:#eef0f3; --punto:#d9dde4; --barra:#e4e7ec; }
-    [data-equipo="A"] {    --cab:#0b5d57; --cab2:#1b6b45; --acento:#0d766e; --mio:#c9f0de; --fondo:#e6f3f2; --punto:#cbe4e3; --barra:#d8ebea; } /* verde · turquesa · agua */
-    [data-equipo="B"] {    --cab:#274690; --cab2:#4a3d99; --acento:#4253b8; --mio:#d9dcff; --fondo:#e9f0fb; --punto:#d0def3; --barra:#dce6f6; } /* azul · índigo · violeta */
-    [data-equipo="C"] {    --cab:#97341c; --cab2:#96490b; --acento:#b3461a; --mio:#ffe0b8; --fondo:#fdf2e9; --punto:#f5dfcd; --barra:#f8e6d7; } /* coral · naranja · ámbar */
-    [data-equipo="D"] {    --cab:#8a2360; --cab2:#70327f; --acento:#a32b6d; --mio:#f3d6f5; --fondo:#fcecf2; --punto:#f3d5e1; --barra:#f7dee8; } /* rosa · magenta · ciruela */
+    /* Paleta del juego: #77CCE9 #AC2858 #E76DA2 #CBC37E #5A8C7A. Cada equipo usa un color; el vino es el acento de todos.
+       --cab: color del equipo · --sobre: texto encima de --cab · --tinta: tono oscuro para texto. El equipo lo dice Make al entrar. */
+    :root {                --acento:#AC2858;
+                           --cab:#AC2858; --cab2:#AC2858; --sobre:#fff;    --tinta:#8a2049; --mio:#f8d3e2; --fondo:#f7f4ee; --punto:#e6e0d6; --barra:#eee9df; }
+    [data-equipo="A"] {    --cab:#5A8C7A; --cab2:#7fa999; --sobre:#1c0f17; --tinta:#2f5546; --mio:#cfe3da; --fondo:#eaf2ee; --punto:#d0e0d8; --barra:#dbe8e1; } /* verde */
+    [data-equipo="B"] {    --cab:#77CCE9; --cab2:#9fdcf0; --sobre:#1c0f17; --tinta:#1f5a70; --mio:#cdebf6; --fondo:#eaf6fb; --punto:#cfe6ef; --barra:#d9eff7; } /* cielo */
+    [data-equipo="C"] {    --cab:#CBC37E; --cab2:#dcd6a2; --sobre:#1c0f17; --tinta:#5e5720; --mio:#ece7c0; --fondo:#f8f6e8; --punto:#e6e1c4; --barra:#efebd2; } /* arena */
+    [data-equipo="D"] {    --cab:#E76DA2; --cab2:#f09bc0; --sobre:#1c0f17; --tinta:#8a2049; --mio:#f8d3e2; --fondo:#fcedf3; --punto:#f3d3e0; --barra:#f8dfe9; } /* rosa */
 
     * { box-sizing:border-box; margin:0; -webkit-tap-highlight-color:transparent; }
     html, body { height:100%; overflow:hidden; overscroll-behavior:none; background:var(--fondo); }
@@ -22,13 +24,13 @@
     /* La altura sigue al teclado del celular (ver ajustarAltura) */
     #app { position:fixed; inset:0 0 auto; height:var(--alto,100dvh); display:flex; flex-direction:column; }
 
-    header { flex:none; display:flex; align-items:center; gap:.75rem; color:#fff;
+    header { flex:none; display:flex; align-items:center; gap:.75rem; color:var(--sobre);
       padding:calc(.6rem + env(safe-area-inset-top)) calc(1rem + env(safe-area-inset-right)) .6rem calc(1rem + env(safe-area-inset-left));
       background:linear-gradient(100deg,var(--cab),var(--cab2)); }
-    .avatar { flex:none; width:2.6rem; height:2.6rem; border-radius:50%; display:grid; place-items:center; background:var(--mio); color:var(--cab); font-weight:700; font-size:1.1rem; }
+    .avatar { flex:none; width:2.6rem; height:2.6rem; border-radius:50%; display:grid; place-items:center; background:var(--mio); color:var(--tinta); font-weight:700; font-size:1.1rem; }
     .nombre { font-weight:600; line-height:1.25; }
-    #estadoAli { font-size:.8rem; line-height:1.2; opacity:.9; }
-    #circulo { flex:none; padding:.35rem 1rem; font-size:.8rem; text-align:center; background:var(--barra); color:var(--cab); overflow-wrap:anywhere; }
+    #estadoAli { font-size:.8rem; line-height:1.2; }
+    #circulo { flex:none; padding:.35rem 1rem; font-size:.8rem; text-align:center; background:var(--barra); color:var(--tinta); overflow-wrap:anywhere; }
     #circulo:empty { display:none; }
 
     #chat { flex:1; min-height:0; width:100%; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch;
@@ -53,7 +55,7 @@
     .ella + .ella .globo::before, .yo + .yo .globo::before { display:none; }
     .hora { margin-top:.1rem; font-size:.69rem; text-align:right; color:#56606d; }
     .hora b { font-weight:400; color:var(--acento); letter-spacing:-.15em; margin-left:.3em; }
-    .aviso { max-width:88%; padding:.35rem .8rem; border-radius:.7rem; background:var(--barra); color:var(--cab); font-size:.82rem; line-height:1.35; text-align:center; }
+    .aviso { max-width:88%; padding:.35rem .8rem; border-radius:.7rem; background:var(--barra); color:var(--tinta); font-size:.82rem; line-height:1.35; text-align:center; }
     .fila:last-child .globo, .fila:last-child .aviso { animation:entra .18s ease-out; }
     @keyframes entra { from { opacity:0; transform:translateY(6px) } }
 
@@ -72,7 +74,7 @@
     #enviar { flex:none; width:2.9rem; height:2.9rem; border-radius:50%; display:grid; place-items:center; background:var(--acento); color:#fff; transition:transform .1s,opacity .15s; }
     #enviar:disabled { opacity:.4; } #enviar:active:not(:disabled) { transform:scale(.93); }
 
-    #capa { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; padding:2rem; text-align:center; color:#fff;
+    #capa { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; padding:2rem; text-align:center; color:var(--sobre);
       background:linear-gradient(150deg,var(--cab),var(--cab2)); font-size:1.25rem; line-height:1.5; }
     #capa p { max-width:24rem; }
     .hidden { display:none !important; }
