@@ -50,7 +50,7 @@ import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 // ======================= CONFIGURACIÓN =======================
 const SUPABASE_URL = "https://lrxadwmyonzfrijreurf.supabase.co";
 const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxyeGFkd215b256ZnJpanJldXJmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYwMjExNjEsImV4cCI6MjExMTU5NzE2MX0.CTSuwHAnc3oLGaO8cu0swX7uOmJTS4fqeqkDz9dQK5I";
-const DURACION_MIN = 11;  // reloj en cuenta regresiva
+const DURACION_MIN = 16;  // reloj en cuenta regresiva
 // Control por teclado: abre la TV como tv.html?k=TU_LLAVE (solo en tu laptop)
 const CONTROL = "https://hook.us2.make.com/4il9h76rk5b4xd6awl519salgdc8fw84";
 const TECLAS = { "1": "iniciar", "2": "diego", "3": "chisme", "4": "luna", "0": "calma", "f": "fin", "r": "reset" };
@@ -122,16 +122,37 @@ setInterval(() => {
 }, 250);
 
 const LLAVE = new URLSearchParams(location.search).get("k");
+const ETIQUETAS = { lobby: "esperando", jugando: "en juego", fin: "fin del juego" };
+let textoTimer;
+function mostrarEstado(texto, ms) {             // aviso temporal; luego vuelve el estado del juego
+  clearTimeout(textoTimer);
+  $("estado").textContent = texto;
+  if (ms) textoTimer = setTimeout(() => { $("estado").textContent = ETIQUETAS[estado] || estado; }, ms);
+}
+async function ejecutar(cmd) {
+  mostrarEstado("⏳ " + cmd);
+  try {
+    if (cmd === "reset") {                      // limpia Make (equipos, historial, celulares) y Supabase
+      const r = await fetch(`${CONTROL}?k=${encodeURIComponent(LLAVE)}&cmd=reset`, { signal: AbortSignal.timeout(20000) });
+      const txt = await r.text();
+      if (txt.trim() === "Accepted") throw new Error("llave incorrecta en la dirección (?k=…)"); // Make no la reconoció
+      if (!r.ok || !txt.startsWith("✅")) throw new Error("Make no reinició a los equipos");
+    }
+    const { error } = await sb.rpc("control", { p_k: LLAVE, p_cmd: cmd });
+    if (error) throw new Error(error.message === "llave invalida" ? "llave incorrecta en la dirección (?k=…)" : error.message);
+    if (cmd === "reset") mostrarEstado("✅ reiniciado", 4000);
+    else mostrarEstado("✅ " + cmd, 2500);
+  } catch (e) {
+    mostrarEstado("❌ " + (["TypeError", "TimeoutError"].includes(e.name) ? "sin conexión" : e.message), 12000);
+  }
+}
 if (LLAVE) {
   document.addEventListener("keydown", (e) => {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return; // Ctrl+R / Ctrl+F no son comandos
     const cmd = TECLAS[e.key.toLowerCase()];
     if (!cmd) return;
     if (cmd === "reset" && !confirm("¿Reiniciar los 4 equipos?")) return;
-    $("estado").textContent = "⏳ " + cmd;
-    if (cmd === "reset") fetch(`${CONTROL}?k=${encodeURIComponent(LLAVE)}&cmd=reset`, { mode: "no-cors" })
-      .catch(() => { $("estado").textContent = "❌ sin conexión con Make"; }); // limpia también Make
-    else sb.rpc("control", { p_k: LLAVE, p_cmd: cmd }).then(({ error }) => { if (error) $("estado").textContent = "❌ " + error.message; });
+    ejecutar(cmd);
   });
 }
 
@@ -162,7 +183,7 @@ const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 suscribirPublico(sb, (p) => {
   estado = p.estado || "lobby";
   inicioTs = p.inicio_ts || 0;
-  $("estado").textContent = { lobby: "esperando", jugando: "en juego", fin: "fin del juego" }[estado] || estado;
+  if (!/^[⏳✅❌]/u.test($("estado").textContent)) mostrarEstado(ETIQUETAS[estado] || estado); // no pisa la respuesta a un comando
 
   // Tarjetas
   const eqs = p.equipos || {};
