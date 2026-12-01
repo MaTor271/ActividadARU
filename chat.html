@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Ali 🌸</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { background:#efeae2; }
+    .burbuja { max-width: 80%; overflow-wrap: anywhere; white-space: pre-wrap; }
+    .dot { width:6px; height:6px; border-radius:9999px; background:#8696a0; display:inline-block; animation: b 1.2s infinite; }
+    .dot:nth-child(2){ animation-delay:.2s } .dot:nth-child(3){ animation-delay:.4s }
+    @keyframes b { 0%,60%,100%{ transform:translateY(0); opacity:.5 } 30%{ transform:translateY(-4px); opacity:1 } }
+  </style>
+</head>
+<body class="h-dvh flex flex-col font-sans overflow-hidden">
+
+  <!-- Encabezado estilo WhatsApp -->
+  <header class="bg-[#075e54] text-white px-4 py-3 flex items-center gap-3 shadow">
+    <div class="w-10 h-10 shrink-0 rounded-full bg-pink-200 text-[#075e54] font-bold flex items-center justify-center">A</div>
+    <div class="leading-tight">
+      <div class="font-semibold">Ali 🌸</div>
+      <div id="estadoAli" class="text-xs opacity-80">en línea</div>
+    </div>
+    <div id="circulo" class="ml-auto min-w-0 truncate text-xs bg-white/15 rounded-full px-3 py-1 empty:hidden"></div>
+  </header>
+
+  <!-- Mensajes -->
+  <main id="chat" class="flex-1 min-h-0 w-full max-w-2xl mx-auto overflow-y-auto overscroll-contain px-3 py-4 space-y-2"></main>
+
+  <!-- Entrada -->
+  <form id="form" class="p-2 pb-[max(.5rem,env(safe-area-inset-bottom))] flex gap-2 bg-[#f0f2f5] items-center">
+    <input id="input" maxlength="400" autocomplete="off" enterkeyhint="send"
+           aria-label="Mensaje"
+           class="flex-1 min-w-0 rounded-full px-4 py-2.5 outline-none bg-white text-base focus:ring-2 focus:ring-[#00a884]/40" placeholder="Escribe un mensaje" />
+    <button id="enviar" aria-label="Enviar" class="w-11 h-11 shrink-0 rounded-full bg-[#00a884] text-white text-lg transition disabled:opacity-40 active:scale-95">➤</button>
+  </form>
+
+  <!-- Capa de estado (lobby / errores / fin) -->
+  <div id="capa" class="fixed inset-0 bg-black/75 text-white flex items-center justify-center text-center p-8">
+    <p id="capaTexto" class="text-xl leading-relaxed max-w-sm">Conectando…</p>
+  </div>
+
+<script type="module">
+// Se descarga en paralelo al join; si el CDN falla, el chat funciona igual (ver escucharPublico)
+const supabaseLib = import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");
+supabaseLib.catch(() => {});
+
+// ======================= CONFIGURACIÓN (llénala) =======================
+const CONFIG = {
+  WEBHOOK: "https://hook.us2.make.com/4il9h76rk5b4xd6awl519salgdc8fw84",
+  SUPABASE_URL: "https://lrxadwmyonzfrijreurf.supabase.co",
+  SUPABASE_KEY: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxyeGFkd215b256ZnJpanJldXJmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYwMjExNjEsImV4cCI6MjExMTU5NzE2MX0.CTSuwHAnc3oLGaO8cu0swX7uOmJTS4fqeqkDz9dQK5I",
+  COOLDOWN_S: 30,
+  TIMEOUT_MS: 90000,   // Gemini tardó 30–78 s en pruebas
+};
+
+// Mensajes de evento: los "escribe" Alicia sola, al mismo tiempo en los 4 chats
+const EVENTOS = {
+  diego_pregunta: ["perdón, diego me está preguntando con quién hablo 😅", "dame chance"],
+  luna_de_miel:   ["AMIGAAA 🥹", "me mandó flores y una carta", "dice que va a cambiar…"],
+};
+
+const ERRORES = {
+  token:       "Este QR no es válido. Pídele uno al moderador.",
+  dispositivo: "Este equipo ya está abierto en otro celular. Solo un celular por equipo 📵",
+  no_jugando:  "Esperando a que el moderador inicie el juego…",
+  ocupado:     "Alicia todavía está respondiendo ⏳",
+  cooldown:    "Esperen un poquito antes de volver a escribir ⏳",
+  victoria:    "Alicia ya aceptó hablar con alguien 💬 Miren la pantalla.",
+};
+// =======================================================================
+
+const $ = (id) => document.getElementById(id);
+const chat = $("chat"), input = $("input"), btn = $("enviar");
+const TOKEN = new URLSearchParams(location.search).get("t") || "";
+
+// ID de dispositivo persistente (si el storage falla, vive en memoria)
+const DEVICE = (() => {
+  try {
+    let d = localStorage.getItem("ali_device");
+    if (!d) { d = crypto.randomUUID(); localStorage.setItem("ali_device", d); }
+    return d;
+  } catch { return crypto.randomUUID(); }
+})();
+
+let equipo = null, enviando = false, esperando = false, cooldownHasta = 0, terminado = false, fatal = false;
+let estadoJuego = "lobby", ultimoEventoTs = null;
+
+// ---------- UI ----------
+function hora() { return new Date().toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" }); }
+
+function burbuja(texto, deAlicia, sistema = false) {
+  const fila = document.createElement("div");
+  if (sistema) {
+    fila.className = "flex justify-center";
+    const s = document.createElement("div");
+    s.className = "text-[12px] bg-[#ffeecd] text-[#54656f] rounded-lg px-3 py-1 text-center";
+    s.textContent = texto;
+    fila.appendChild(s);
+  } else {
+    fila.className = "flex " + (deAlicia ? "justify-start" : "justify-end");
+    const b = document.createElement("div");
+    b.className = "burbuja rounded-lg px-3 pt-1.5 pb-1 shadow-sm text-[15px] " + (deAlicia ? "bg-white" : "bg-[#d9fdd3]");
+    b.textContent = texto;                      // textContent: sin riesgo de inyectar HTML
+    const h = document.createElement("div");
+    h.className = "text-[10px] text-right text-[#667781] mt-0.5";
+    h.textContent = hora() + (deAlicia ? "" : " ✓✓");
+    b.appendChild(h);
+    fila.appendChild(b);
+  }
+  chat.insertBefore(fila, nodoEscribiendo);     // "escribiendo…" siempre queda al final
+  chat.scrollTop = chat.scrollHeight;
+  return fila;
+}
+
+let nodoEscribiendo = null;
+function escribiendo(on) {
+  $("estadoAli").textContent = on ? "escribiendo…" : "en línea";
+  if (on && !nodoEscribiendo) {
+    nodoEscribiendo = document.createElement("div");
+    nodoEscribiendo.className = "flex justify-start";
+    nodoEscribiendo.innerHTML = '<div class="bg-white rounded-lg px-3 py-2 shadow-sm flex gap-1"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>';
+    chat.appendChild(nodoEscribiendo);
+    chat.scrollTop = chat.scrollHeight;
+  } else if (!on && nodoEscribiendo) { nodoEscribiendo.remove(); nodoEscribiendo = null; }
+}
+
+const pausa = (ms) => new Promise(r => setTimeout(r, ms));
+
+// Muestra varias burbujas separadas por "||" con un retraso proporcional al largo (se siente humano)
+// En cola: un evento y una respuesta nunca se intercalan
+let cola = Promise.resolve();
+function decirAlicia(texto) { return cola = cola.then(() => decirPartes(texto)); }
+async function decirPartes(texto) {
+  const partes = String(texto).split("||").map(s => s.trim()).filter(Boolean);
+  for (const p of partes) {
+    escribiendo(true);
+    await pausa(Math.min(2500, 500 + p.length * 25));
+    escribiendo(false);
+    burbuja(p, true);
+    if (esperando) escribiendo(true);           // sigue pendiente la respuesta de Make
+  }
+}
+
+function capa(texto) { $("capaTexto").textContent = texto; $("capa").classList.toggle("hidden", !texto); }
+
+function actualizarBoton() {
+  const resta = Math.ceil((cooldownHasta - Date.now()) / 1000);
+  const bloqueado = enviando || terminado || resta > 0 || estadoJuego !== "jugando";
+  btn.disabled = bloqueado;
+  input.placeholder = resta > 0 ? `Pueden escribir en ${resta}s…` : "Escribe un mensaje";
+}
+setInterval(actualizarBoton, 500);
+
+// ---------- Red ----------
+async function post(datos) {
+  const body = new URLSearchParams({ ...datos, t: TOKEN, d: DEVICE }); // form-urlencoded: sin preflight CORS
+  const ctrl = new AbortController();
+  const to = setTimeout(() => ctrl.abort(), CONFIG.TIMEOUT_MS);
+  try {
+    const r = await fetch(CONFIG.WEBHOOK, { method: "POST", body, signal: ctrl.signal });
+    const txt = await r.text();
+    try { return JSON.parse(txt); } catch { return { ok: false, code: "error" }; }
+  } catch { return { ok: false, code: "red" }; }
+  finally { clearTimeout(to); }
+}
+
+// ---------- Flujo ----------
+async function unirse() {
+  if (!TOKEN) { capa(ERRORES.token); return; }
+  const r = await post({ accion: "join" });
+  if (!r.ok) { capa(ERRORES[r.code] || "No se pudo conectar. Recarga la página."); return; }
+  equipo = r.equipo;
+  $("circulo").textContent = r.circulo || "";
+  // Restaura la conversación si recargaron la página
+  for (const linea of (r.historial || [])) {
+    const deAlicia = linea.startsWith("alicia:");
+    const texto = linea.replace(/^(alicia|equipo):\s*/, "");
+    if (deAlicia) texto.split("||").forEach(p => p.trim() && burbuja(p.trim(), true));
+    else burbuja(texto, false);
+  }
+  escucharPublico();
+}
+
+$("form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const m = input.value.trim();
+  if (!m || btn.disabled) return;
+  enviando = true; actualizarBoton();
+  const mia = burbuja(m, false);
+  input.value = "";
+  esperando = true; escribiendo(true);
+  const r = await post({ accion: "msg", m });
+  esperando = false; escribiendo(false);
+  if (r.ok) {
+    await decirAlicia(r.reply ?? r.ia?.respuesta ?? "…");
+    cooldownHasta = Date.now() + (r.cooldown || CONFIG.COOLDOWN_S) * 1000;
+    if (r.victoria && !terminado) victoria();
+  } else if (["cooldown", "ocupado", "no_jugando"].includes(r.code)) {
+    mia.remove();                             // no se entregó: evita la burbuja duplicada al reintentar
+    burbuja(ERRORES[r.code], false, true);
+    input.value ||= m;                        // devuelve el texto sin pisar lo que ya estén escribiendo
+    cooldownHasta = Date.now() + 5000;        // evita gastar créditos reintentando de golpe
+  } else if (r.code === "victoria") {
+    mia.remove();
+    if (!terminado) victoria();
+  } else if (r.code === "red" || r.code === "error") {
+    await decirAlicia("perdón se me trabó el cel 😅 || ¿me lo repites?");
+    input.value ||= m;
+  } else {
+    fatal = true;                             // Realtime ya no debe quitar este aviso
+    capa(ERRORES[r.code] || "Algo falló. Avísale al moderador.");
+  }
+  enviando = false; actualizarBoton();
+});
+
+function victoria() {
+  terminado = true;
+  burbuja("💬 Alicia aceptó hablar con alguien. Lo lograron.", false, true);
+  actualizarBoton();
+}
+
+
+// ---------- Estado público en tiempo real (Supabase Realtime) ----------
+// Arma el mismo objeto que antes daba Firebase: {estado, inicio_ts, evento:{id,ts}, chisme_abierto, equipos:{A:{...}}}
+async function suscribirPublico(sb, alCambiar) {
+  const p = { equipos: {} };
+  const aplicarEstado = (r) => Object.assign(p, { estado: r.estado, inicio_ts: Number(r.inicio_ts),
+    evento: { id: r.evento_id, ts: Number(r.evento_ts) }, chisme_abierto: r.chisme_abierto });
+  const aplicarEquipo = (r) => { p.equipos[r.equipo] = r; };
+  const cargar = async () => {
+    const [e, q] = await Promise.all([
+      sb.from("publico_estado").select("*").eq("id", 1).single(),
+      sb.from("publico_equipos").select("*"),
+    ]);
+    if (e.error || q.error) throw (e.error || q.error);
+    aplicarEstado(e.data); q.data.forEach(aplicarEquipo); alCambiar(p);
+  };
+  await cargar();
+  sb.channel("publico")
+    .on("postgres_changes", { event: "*", schema: "public", table: "publico_estado" }, (x) => { aplicarEstado(x.new); alCambiar(p); })
+    .on("postgres_changes", { event: "*", schema: "public", table: "publico_equipos" }, (x) => { aplicarEquipo(x.new); alCambiar(p); })
+    .subscribe((s) => { if (s === "SUBSCRIBED") cargar().catch(() => {}); }); // al (re)conectar, recupera lo que se perdió
+}
+
+async function escucharPublico() {
+  try {
+    const { createClient } = await supabaseLib;
+    const sb = createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_KEY);
+    await suscribirPublico(sb, (p) => {
+    const antes = estadoJuego;
+    estadoJuego = p.estado || "lobby";
+    if (estadoJuego === "lobby" && antes !== "lobby") {   // reset del moderador: partida nueva
+      chat.replaceChildren(); nodoEscribiendo = null;
+      terminado = false; cooldownHasta = 0; window.__chismeMostrado = false;
+    }
+    if (fatal) { /* conserva el aviso de error */ }
+    else if (estadoJuego === "lobby") capa(ERRORES.no_jugando);
+    else if (estadoJuego === "fin") capa("Fin del juego. Miren la pantalla 📺");
+    else capa("");
+
+    // Eventos: se disparan una vez por cambio de ts (no al cargar la página)
+    const ev = p.evento || {};
+    if (ultimoEventoTs === null) ultimoEventoTs = ev.ts || 0;
+    else if (ev.ts && ev.ts !== ultimoEventoTs) {
+      ultimoEventoTs = ev.ts;
+      if (EVENTOS[ev.id]) decirAlicia(EVENTOS[ev.id].join(" || "));
+    }
+
+    if (p.chisme_abierto && estadoJuego !== "lobby" && !window.__chismeMostrado) {
+      window.__chismeMostrado = true;
+      burbuja("🗣️ ¡Chisme liberado! Ya pueden hablar con otros equipos.", false, true);
+    }
+    if (equipo && estadoJuego !== "lobby" && p.equipos?.[equipo]?.victoria && !terminado) victoria();
+    actualizarBoton();
+    });
+  } catch {
+    // Sin conexión a Supabase: se juega igual (sin eventos en vivo); Make decide si el juego está activo
+    estadoJuego = "jugando"; capa(""); actualizarBoton();
+  }
+}
+
+unirse();
+</script>
+</body>
+</html>
