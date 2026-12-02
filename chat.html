@@ -322,6 +322,7 @@ async function unirse() {
     if (deAlicia) texto.split("||").forEach(p => p.trim() && burbuja(p.trim(), true));
     else burbuja(texto, false);
   }
+  if (r.victoria && !terminado) victoria();   // el bloqueo solo viene del servidor, nunca del navegador
   escucharPublico();
 }
 
