@@ -77,6 +77,21 @@
     #capa { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; padding:2rem; text-align:center; color:var(--sobre);
       background:linear-gradient(150deg,var(--cab),var(--cab2)); font-size:1.25rem; line-height:1.5; }
     #capa p { max-width:24rem; }
+    /* Motivo del bloqueo: dice por qué no pueden escribir y cuánto falta */
+    #motivo { flex:none; padding:.3rem 1rem; font-size:.8rem; line-height:1.3; text-align:center; background:var(--barra); color:var(--tinta);
+      border-bottom:1px solid var(--punto); }
+    #motivo:empty { display:none; }
+
+    /* Pantalla de bienvenida: una sola vez por dispositivo, antes de entrar */
+    #intro { position:fixed; inset:0; overflow-y:auto; display:flex; align-items:center; justify-content:center; color:var(--sobre);
+      padding:calc(1.5rem + env(safe-area-inset-top)) 1.25rem calc(1.5rem + env(safe-area-inset-bottom));
+      background:linear-gradient(150deg,var(--cab),var(--cab2)); }
+    #intro .caja { width:100%; max-width:24rem; display:flex; flex-direction:column; gap:1rem; line-height:1.45; }
+    #intro h1 { font-size:1.5rem; line-height:1.2; }
+    #intro .cw { padding:.75rem .9rem; border-radius:.9rem; background:rgba(255,255,255,.85); color:#14181f; font-size:.92rem; }
+    #intro ol { padding-left:1.3rem; display:flex; flex-direction:column; gap:.45rem; }
+    #intro button { margin-top:.5rem; height:3rem; border-radius:1.5rem; background:#fff; color:var(--acento); font-weight:700; font-size:1.05rem; }
+    #intro button:active { transform:scale(.97); }
     .hidden { display:none !important; }
   </style>
 </head>
@@ -93,6 +108,7 @@
 
   <main id="chat" aria-live="polite"></main>
 
+  <div id="motivo" aria-live="polite"></div>
   <form id="form">
     <input id="input" maxlength="400" autocomplete="off" enterkeyhint="send" aria-label="Mensaje" placeholder="Escribe un mensaje" />
     <button id="enviar" aria-label="Enviar">
@@ -102,6 +118,21 @@
 
   <!-- Capa de estado (lobby / errores / fin) -->
   <div id="capa"><p id="capaTexto">Conectando…</p></div>
+
+  <!-- Bienvenida (una vez por dispositivo) -->
+  <section id="intro" class="hidden" role="dialog" aria-modal="true" aria-labelledby="introTitulo">
+    <div class="caja">
+      <h1 id="introTitulo">Antes de empezar 🌸</h1>
+      <p class="cw"><b>Aviso de contenido:</b> esta historia trata de una relación de control
+        e incluye un momento de violencia física, contado sin detalle.</p>
+      <ol>
+        <li>Escríbanle a Ali como sus amigos.</li>
+        <li>Ali responde un mensaje cada <span id="introCd">30</span> segundos.</li>
+        <li>No hay respuestas correctas.</li>
+      </ol>
+      <button id="introOk" type="button">Entendido</button>
+    </div>
+  </section>
 </div>
 
 <script type="module">
@@ -115,7 +146,7 @@ const CONFIG = {
   SUPABASE_URL: "https://lrxadwmyonzfrijreurf.supabase.co",
   SUPABASE_KEY: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxyeGFkd215b256ZnJpanJldXJmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYwMjExNjEsImV4cCI6MjExMTU5NzE2MX0.CTSuwHAnc3oLGaO8cu0swX7uOmJTS4fqeqkDz9dQK5I",
   COOLDOWN_S: 30,
-  TIMEOUT_MS: 170000,   // Gemini tardó 30–78 s en pruebas
+  TIMEOUT_MS: 90000,    // Gemini tardó 30–78 s en pruebas
 };
 
 // Mensajes de evento: los "escribe" Alicia sola, al mismo tiempo en los 4 chats
@@ -149,6 +180,22 @@ const DEVICE = (() => {
 
 let equipo = null, enviando = false, esperando = false, cooldownHasta = 0, terminado = false, fatal = false;
 let estadoJuego = "lobby", ultimoEventoTs = null;
+
+// ---------- Cooldown persistente (por token): recargar la página no lo salta ----------
+const CLAVE_CD = "ali_cooldown_" + TOKEN;
+function ponerCooldown(segundos) {
+  cooldownHasta = Date.now() + segundos * 1000;
+  try { localStorage.setItem(CLAVE_CD, String(cooldownHasta)); } catch {}
+  actualizarBoton();
+}
+function borrarCooldown() {
+  cooldownHasta = 0;
+  try { localStorage.removeItem(CLAVE_CD); } catch {}
+}
+try {
+  const guardado = Number(localStorage.getItem(CLAVE_CD)) || 0;
+  if (guardado > Date.now()) cooldownHasta = guardado; else localStorage.removeItem(CLAVE_CD);
+} catch {}
 
 // ---------- Colores del equipo ----------
 // El color llega con el join; se recuerda por token para que al recargar salga de inmediato
@@ -237,6 +284,13 @@ function actualizarBoton() {
   const bloqueado = enviando || terminado || resta > 0 || estadoJuego !== "jugando";
   btn.disabled = bloqueado;
   input.placeholder = resta > 0 ? `Pueden escribir en ${resta}s…` : "Escribe un mensaje";
+  // Explica el bloqueo en vez de solo apagar el botón
+  let motivo = "";
+  if (terminado) motivo = "Alicia ya aceptó hablar con alguien. Ya no se pueden mandar mensajes.";
+  else if (estadoJuego !== "jugando") motivo = "";            // la capa de estado ya lo explica
+  else if (enviando) motivo = "Ali está leyendo su mensaje. Esperen su respuesta ⏳";
+  else if (resta > 0) motivo = `Ali responde un mensaje cada ${CONFIG.COOLDOWN_S} s. Podrán escribir en ${resta} s ⏳`;
+  if ($("motivo").textContent !== motivo) $("motivo").textContent = motivo;
 }
 setInterval(actualizarBoton, 500);
 
@@ -268,13 +322,14 @@ async function unirse() {
     if (deAlicia) texto.split("||").forEach(p => p.trim() && burbuja(p.trim(), true));
     else burbuja(texto, false);
   }
+  if (r.victoria && !terminado) victoria();   // el bloqueo solo viene del servidor, nunca del navegador
   escucharPublico();
 }
 
 $("form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const m = input.value.trim();
-  if (!m || btn.disabled) return;
+  if (!m || enviando || btn.disabled) return;   // un solo envío a la vez (botón y Enter)
   enviando = true; actualizarBoton();
   const mia = burbuja(m, false);
   input.value = "";
@@ -283,13 +338,13 @@ $("form").addEventListener("submit", async (e) => {
   esperando = false; escribiendo(false);
   if (r.ok) {
     await decirAlicia(r.reply ?? r.ia?.respuesta ?? "…");
-    cooldownHasta = Date.now() + (r.cooldown || CONFIG.COOLDOWN_S) * 1000;
+    ponerCooldown(r.cooldown || CONFIG.COOLDOWN_S);
     if (r.victoria && !terminado) victoria();
   } else if (["cooldown", "ocupado", "no_jugando"].includes(r.code)) {
     mia.remove();                             // no se entregó: evita la burbuja duplicada al reintentar
     burbuja(ERRORES[r.code], false, true);
     input.value ||= m;                        // devuelve el texto sin pisar lo que ya estén escribiendo
-    cooldownHasta = Date.now() + 5000;        // evita gastar créditos reintentando de golpe
+    ponerCooldown(5);                         // evita gastar créditos reintentando de golpe
   } else if (r.code === "victoria") {
     mia.remove();
     if (!terminado) victoria();
@@ -303,7 +358,7 @@ $("form").addEventListener("submit", async (e) => {
     const ultima = h.at(-1) || "";
     if (h.at(-2) === "equipo: " + m && ultima.startsWith("alicia: ")) {
       await decirAlicia(ultima.slice("alicia: ".length));
-      cooldownHasta = Date.now() + CONFIG.COOLDOWN_S * 1000;
+      ponerCooldown(CONFIG.COOLDOWN_S);
     } else {
       await decirAlicia("perdón se me trabó el cel 😅 || ¿me lo repites?");
       input.value ||= m;
@@ -353,7 +408,7 @@ async function escucharPublico() {
     estadoJuego = p.estado || "lobby";
     if (estadoJuego === "lobby" && antes !== "lobby") {   // reset del moderador: partida nueva
       chat.replaceChildren(); nodoEscribiendo = null;
-      terminado = false; cooldownHasta = 0; window.__chismeMostrado = false;
+      terminado = false; borrarCooldown(); window.__chismeMostrado = false;
     }
     if (fatal) { /* conserva el aviso de error */ }
     else if (estadoJuego === "lobby") capa(ERRORES.no_jugando);
@@ -381,7 +436,19 @@ async function escucharPublico() {
   }
 }
 
-unirse();
+// ---------- Bienvenida: se muestra una vez por dispositivo, antes del join ----------
+function introVista() { try { return localStorage.getItem("ali_intro_visto") === "1"; } catch { return false; } }
+if (introVista()) unirse();
+else {
+  $("introCd").textContent = CONFIG.COOLDOWN_S;
+  $("intro").classList.remove("hidden");
+  $("introOk").focus();
+  $("introOk").addEventListener("click", () => {
+    try { localStorage.setItem("ali_intro_visto", "1"); } catch {}
+    $("intro").classList.add("hidden");
+    unirse();
+  }, { once: true });
+}
 </script>
 </body>
 </html>
