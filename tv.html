@@ -114,12 +114,12 @@
   </div>
 
 <script type="module">
-import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm"; // versión fija: probada desde el 30/nov
 
 // ======================= CONFIGURACIÓN =======================
 const SUPABASE_URL = "https://lrxadwmyonzfrijreurf.supabase.co";
 const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxyeGFkd215b256ZnJpanJldXJmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYwMjExNjEsImV4cCI6MjExMTU5NzE2MX0.CTSuwHAnc3oLGaO8cu0swX7uOmJTS4fqeqkDz9dQK5I";
-const DURACION_MIN = 16;  // reloj en cuenta regresiva
+const DURACION_MIN = 13;  // reloj en cuenta regresiva
 // Control por teclado: abre la TV como tv.html?k=TU_LLAVE (solo en tu laptop)
 const CONTROL = "https://hook.us2.make.com/hh8v86t6i0e49bq4zxktzwhu7363tart";
 const TECLAS = { "1": "iniciar", "2": "diego", "3": "chisme", "4": "luna", "0": "calma", "f": "fin", "r": "reset" };
@@ -307,6 +307,13 @@ suscribirPublico(sb, (p) => {
   if (estado === "fin" && !window.__finMostrado) { window.__finMostrado = true; avisoGrande(`Fin del juego · Red de apoyo ${red}`); }
   if (estado !== "fin") window.__finMostrado = false;
 }).catch((err) => { avisarEstado("sin conexión: " + err.message, "mal"); });
+
+// Mantiene la pantalla encendida mientras la TV esté abierta (si el navegador no lo soporta, no pasa nada)
+async function pantallaEncendida() {
+  try { if ("wakeLock" in navigator && document.visibilityState === "visible") await navigator.wakeLock.request("screen"); } catch {}
+}
+pantallaEncendida();
+document.addEventListener("visibilitychange", pantallaEncendida); // el navegador lo suelta al cambiar de pestaña
 </script>
 </body>
 </html>
