@@ -137,7 +137,7 @@
 
 <script type="module">
 // Se descarga en paralelo al join; si el CDN falla, el chat funciona igual (ver escucharPublico)
-const supabaseLib = import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");
+const supabaseLib = import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm"); // versión fija: probada desde el 30/nov
 supabaseLib.catch(() => {});
 
 // ======================= CONFIGURACIÓN (llénala) =======================
@@ -310,7 +310,15 @@ async function post(datos) {
 // ---------- Flujo ----------
 async function unirse() {
   if (!TOKEN) { capa(ERRORES.token); return; }
-  const r = await post({ accion: "join" });
+  // Reintenta solo fallos de red. Cada join cuesta ~5 créditos en Make: 4 intentos = 20 como máximo
+  const INTENTOS = 4, ESPERAS = [3000, 6000, 10000];
+  let r;
+  for (let i = 1; i <= INTENTOS; i++) {
+    r = await post({ accion: "join" });
+    if (r.ok || !["red", "error"].includes(r.code) || i === INTENTOS) break;
+    capa(`Conectando… (intento ${i + 1} de ${INTENTOS})`);
+    await pausa(ESPERAS[i - 1]);
+  }
   if (!r.ok) { capa(ERRORES[r.code] || "No se pudo conectar. Recarga la página."); return; }
   equipo = r.equipo;
   pintarEquipo(equipo);

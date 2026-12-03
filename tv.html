@@ -114,7 +114,7 @@
   </div>
 
 <script type="module">
-import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm"; // versión fija: probada desde el 30/nov
 
 // ======================= CONFIGURACIÓN =======================
 const SUPABASE_URL = "https://lrxadwmyonzfrijreurf.supabase.co";
@@ -307,6 +307,13 @@ suscribirPublico(sb, (p) => {
   if (estado === "fin" && !window.__finMostrado) { window.__finMostrado = true; avisoGrande(`Fin del juego · Red de apoyo ${red}`); }
   if (estado !== "fin") window.__finMostrado = false;
 }).catch((err) => { avisarEstado("sin conexión: " + err.message, "mal"); });
+
+// Mantiene la pantalla encendida mientras la TV esté abierta (si el navegador no lo soporta, no pasa nada)
+async function pantallaEncendida() {
+  try { if ("wakeLock" in navigator && document.visibilityState === "visible") await navigator.wakeLock.request("screen"); } catch {}
+}
+pantallaEncendida();
+document.addEventListener("visibilitychange", pantallaEncendida); // el navegador lo suelta al cambiar de pestaña
 </script>
 </body>
 </html>
